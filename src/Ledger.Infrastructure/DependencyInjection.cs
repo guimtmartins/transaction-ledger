@@ -1,3 +1,4 @@
+using Ledger.Application.Common.Interfaces;
 using Ledger.Domain.Accounts;
 using Ledger.Infrastructure.EventStore;
 using Ledger.Infrastructure.Persistence;
@@ -20,7 +21,7 @@ public static class DependencyInjection
                 npgsql => npgsql.MigrationsAssembly(typeof(LedgerDbContext).Assembly.FullName)));
 
         services.AddScoped<IAccountRepository, AccountRepository>();
-        services.AddScoped<EventStoreRepository>();
+        services.AddScoped<IEventStoreRepository, EventStoreRepository>();
 
         return services;
     }

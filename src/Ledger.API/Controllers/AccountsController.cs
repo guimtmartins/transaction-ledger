@@ -4,6 +4,8 @@ using Ledger.Application.Accounts.Commands.Transfer;
 using Ledger.Application.Accounts.Commands.Withdraw;
 using Ledger.Application.Accounts.Queries.GetAccount;
 using Ledger.Application.Accounts.Queries.GetTransactionHistory;
+using Ledger.Application.Accounts.Queries.ListAccounts;
+using Ledger.Application.Common.Pagination;
 using Ledger.Application.DTOs;
 using Ledger.API.Requests;
 using MediatR;
@@ -24,6 +26,22 @@ namespace Ledger.API.Controllers;
 [Produces("application/json")]
 public sealed class AccountsController(IMediator mediator) : ControllerBase
 {
+    /// <summary>
+    /// Returns a paginated list of accounts, optionally filtered by owner.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<AccountDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListAccounts(
+        [FromQuery] string? ownerId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new ListAccountsQuery(ownerId, page, pageSize);
+        var result = await mediator.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
     /// <summary>Opens a new financial account.</summary>
     [HttpPost]
     [ProducesResponseType(typeof(AccountDto), StatusCodes.Status201Created)]
@@ -56,17 +74,19 @@ public sealed class AccountsController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// Returns the full event stream for an account — the immutable audit trail.
+    /// Returns the paginated event stream for an account — the immutable audit trail.
     /// Every deposit, withdrawal and transfer is recorded here forever.
     /// </summary>
     [HttpGet("{accountId:guid}/transactions")]
-    [ProducesResponseType(typeof(IReadOnlyList<TransactionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResult<TransactionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTransactionHistory(
         Guid accountId,
-        CancellationToken cancellationToken)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var query = new GetTransactionHistoryQuery(accountId);
+        var query = new GetTransactionHistoryQuery(accountId, page, pageSize);
         var transactions = await mediator.Send(query, cancellationToken);
         return Ok(transactions);
     }

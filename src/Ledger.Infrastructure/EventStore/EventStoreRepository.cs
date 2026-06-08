@@ -61,18 +61,28 @@ public sealed class EventStoreRepository(LedgerDbContext dbContext) : IEventStor
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        return events
-            .Select(e => new StoredEventReadModel(
-                Id: e.Id,
-                StreamId: e.StreamId,
-                EventType: e.EventType,
-                EventData: e.EventData,
-                Version: e.Version,
-                OccurredAt: e.OccurredAt,
-                InitiatedByUserId: e.InitiatedByUserId,
-                CorrelationId: e.CorrelationId))
-            .ToList()
-            .AsReadOnly();
+        return events.Select(ToReadModel).ToList().AsReadOnly();
+    }
+
+    public async Task<(IReadOnlyList<StoredEventReadModel> Items, int TotalCount)> GetEventsPagedAsync(
+        Guid streamId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.StoredEvents
+            .Where(e => e.StreamId == streamId)
+            .OrderBy(e => e.Version)
+            .AsNoTracking();
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items.Select(ToReadModel).ToList().AsReadOnly(), totalCount);
     }
 
     private async Task<int> GetCurrentVersionAsync(
@@ -85,4 +95,14 @@ public sealed class EventStoreRepository(LedgerDbContext dbContext) : IEventStor
 
         return maxVersion ?? 0;
     }
+
+    private static StoredEventReadModel ToReadModel(StoredEvent e) =>
+        new(Id: e.Id,
+            StreamId: e.StreamId,
+            EventType: e.EventType,
+            EventData: e.EventData,
+            Version: e.Version,
+            OccurredAt: e.OccurredAt,
+            InitiatedByUserId: e.InitiatedByUserId,
+            CorrelationId: e.CorrelationId);
 }

@@ -2,8 +2,11 @@ using Ledger.API.Middleware;
 using Ledger.Application;
 using Ledger.Infrastructure;
 using Ledger.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +36,15 @@ builder.Services.AddSwaggerGen(options =>
         options.IncludeXmlComments(xmlPath);
 });
 
+// ─── Health Checks ───────────────────────────────────────────────────────────
+// Checks actual DB connectivity — used by load balancers (AWS ALB, k8s liveness probes)
+builder.Services
+    .AddHealthChecks()
+    .AddDbContextCheck<LedgerDbContext>(
+        name: "postgres",
+        failureStatus: HealthStatus.Unhealthy,
+        tags: ["db", "postgres"]);
+
 // ─── Pipeline ────────────────────────────────────────────────────────────────
 var app = builder.Build();
 
@@ -47,6 +59,19 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.MapControllers();
 
+// Health check endpoints — separate responses for liveness vs readiness
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = WriteHealthResponse,
+    Predicate = _ => true
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    ResponseWriter = WriteHealthResponse,
+    Predicate = check => check.Tags.Contains("db")
+});
+
 // ─── Auto-migrate on startup (development convenience) ───────────────────────
 if (app.Environment.IsDevelopment())
 {
@@ -56,6 +81,31 @@ if (app.Environment.IsDevelopment())
 }
 
 await app.RunAsync();
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+static Task WriteHealthResponse(HttpContext context, HealthReport report)
+{
+    context.Response.ContentType = "application/json";
+
+    var response = new
+    {
+        status = report.Status.ToString(),
+        duration = report.TotalDuration.TotalMilliseconds,
+        checks = report.Entries.Select(e => new
+        {
+            name = e.Key,
+            status = e.Value.Status.ToString(),
+            duration = e.Value.Duration.TotalMilliseconds,
+            description = e.Value.Description
+        })
+    };
+
+    return context.Response.WriteAsync(
+        JsonSerializer.Serialize(response, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        }));
+}
 
 // Exposed for WebApplicationFactory in integration tests
 public partial class Program;

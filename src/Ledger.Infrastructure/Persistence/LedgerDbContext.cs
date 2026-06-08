@@ -15,6 +15,10 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options) :
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // DomainEvent is an in-memory abstraction — never mapped to a DB table.
+        // Without this, EF auto-discovers it via the Account.DomainEvents navigation.
+        modelBuilder.Ignore<Ledger.Domain.Common.DomainEvent>();
+
         modelBuilder.ApplyConfiguration(new StoredEventConfiguration());
         modelBuilder.ApplyConfiguration(new AccountConfiguration());
     }

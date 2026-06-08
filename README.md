@@ -11,45 +11,45 @@ Designed as a portfolio project to demonstrate production-grade architectural pa
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                        HTTP Request                         │
-└─────────────────────┬───────────────────────────────────────┘
-                      │
-┌─────────────────────▼───────────────────────────────────────┐
-│                   Ledger.API                                │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+┌──────────────────────────▼──────────────────────────────────┐
+│                       Ledger.API                            │
 │  Controller  →  MediatR  →  Exception Middleware            │
 │  (thin layer — no business logic)                           │
-└──────────┬──────────────────────────────────────────────────┘
-           │
-┌──────────▼──────────────────────────────────────────────────┐
-│                 Ledger.Application                          │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+┌──────────────────────────▼──────────────────────────────────┐
+│                    Ledger.Application                       │
 │                                                             │
-│  ┌─────────────────┐    ┌──────────────────────────────┐   │
-│  │    COMMANDS      │    │          QUERIES             │   │
-│  │  CreateAccount   │    │  GetAccount                  │   │
-│  │  Deposit         │    │  GetTransactionHistory       │   │
-│  │  Withdraw        │    │  ListAccounts                │   │
-│  │  Transfer        │    └──────────────────────────────┘   │
-│  └─────────────────┘                                        │
+│  ┌──────────────────────────┐  ┌──────────────────────────┐ │
+│  │         COMMANDS         │  │         QUERIES          │ │
+│  │  CreateAccount           │  │  GetAccount              │ │
+│  │  Deposit                 │  │  GetTransactionHistory   │ │
+│  │  Withdraw                │  │  ListAccounts            │ │
+│  │  Transfer                │  │                          │ │
+│  └──────────────────────────┘  └──────────────────────────┘ │
 │                                                             │
 │  Pipeline: LoggingBehavior → ValidationBehavior → Handler   │
-└──────────┬──────────────────────────────────────────────────┘
-           │
-┌──────────▼──────────────────────────────────────────────────┐
-│                   Ledger.Domain                             │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+┌──────────────────────────▼──────────────────────────────────┐
+│                      Ledger.Domain                          │
 │                                                             │
 │  Account (Aggregate Root)                                   │
 │  Money (Value Object)                                       │
 │  Domain Events: AccountCreated, MoneyDeposited, etc.        │
 │  IAccountRepository (interface — no infrastructure dep.)    │
-└──────────┬──────────────────────────────────────────────────┘
-           │
-┌──────────▼──────────────────────────────────────────────────┐
-│               Ledger.Infrastructure                         │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+┌──────────────────────────▼──────────────────────────────────┐
+│                   Ledger.Infrastructure                     │
 │                                                             │
-│  ┌─────────────────────┐  ┌─────────────────────────────┐  │
-│  │   Event Store        │  │      Read Model             │  │
-│  │  stored_events table │  │    accounts table           │  │
-│  │  (append-only, jsonb)│  │  (denormalized projection)  │  │
-│  └─────────────────────┘  └─────────────────────────────┘  │
+│  ┌──────────────────────────┐  ┌──────────────────────────┐ │
+│  │       Event Store        │  │       Read Model         │ │
+│  │  stored_events table     │  │   accounts table         │ │
+│  │  (append-only, jsonb)    │  │  (denormalized proj.)    │ │
+│  └──────────────────────────┘  └──────────────────────────┘ │
 │                                                             │
 │  PostgreSQL via Entity Framework Core                       │
 └─────────────────────────────────────────────────────────────┘

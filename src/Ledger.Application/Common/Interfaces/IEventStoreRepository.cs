@@ -19,6 +19,12 @@ public interface IEventStoreRepository
     Task<IReadOnlyList<StoredEventReadModel>> GetEventsAsync(
         Guid streamId,
         CancellationToken cancellationToken = default);
+
+    Task<(IReadOnlyList<StoredEventReadModel> Items, int TotalCount)> GetEventsPagedAsync(
+        Guid streamId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

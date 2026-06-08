@@ -21,6 +21,7 @@ public static class DependencyInjection
                 npgsql => npgsql.MigrationsAssembly(typeof(LedgerDbContext).Assembly.FullName)));
 
         services.AddScoped<IAccountRepository, AccountRepository>();
+        services.AddScoped<IAccountReadRepository, AccountReadRepository>();
         services.AddScoped<IEventStoreRepository, EventStoreRepository>();
 
         return services;
